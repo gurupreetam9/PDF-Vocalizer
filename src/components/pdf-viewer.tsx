@@ -8,6 +8,7 @@ import { Button } from './ui/button';
 import { ZoomIn, ZoomOut, Loader2, ChevronLeft, ChevronRight } from 'lucide-react';
 import { Card, CardContent } from './ui/card';
 import { ScrollArea } from './ui/scroll-area';
+import Cookies from 'js-cookie';
 
 // Setup pdf.js worker
 if (typeof window !== 'undefined' && 'Worker' in window) {
@@ -19,14 +20,16 @@ if (typeof window !== 'undefined' && 'Worker' in window) {
 
 type PdfViewerProps = {
   file: File;
+  onPageChange: (page: number) => void;
 };
 
 const SWIPE_THRESHOLD = 50; // Minimum pixels for a swipe
 
-export function PdfViewer({ file }: PdfViewerProps) {
+export function PdfViewer({ file, onPageChange }: PdfViewerProps) {
   const [numPages, setNumPages] = useState<number | null>(null);
   const [pageNumber, setPageNumber] = useState<number>(1);
   const [zoom, setZoom] = useState(1.0);
+  const [currentHighlight, setCurrentHighlight] = useState('');
   const touchStartX = useRef<number | null>(null);
   const viewerRef = useRef<HTMLDivElement>(null);
 
@@ -34,19 +37,46 @@ export function PdfViewer({ file }: PdfViewerProps) {
   const onDocumentLoadSuccess = useCallback(({ numPages: nextNumPages }: { numPages: number }) => {
     setNumPages(nextNumPages);
     setPageNumber(1);
+    onPageChange(1);
+  }, [onPageChange]);
+  
+  useEffect(() => {
+    const interval = setInterval(() => {
+        const currentlyPlaying = Cookies.get('currentlyPlaying');
+        if (currentlyPlaying) {
+            try {
+                const { text } = JSON.parse(currentlyPlaying);
+                setCurrentHighlight(text);
+            } catch (e) {
+                // ignore
+            }
+        } else {
+            setCurrentHighlight('');
+        }
+    }, 200);
+
+    return () => clearInterval(interval);
   }, []);
 
   const handleZoomIn = () => setZoom((prev) => Math.min(prev + 0.2, 3.0));
   const handleZoomOut = () => setZoom((prev) => Math.max(prev - 0.2, 0.5));
 
   const goToPreviousPage = useCallback(() => {
-    setPageNumber((prev) => Math.max(prev - 1, 1));
-  }, []);
+    setPageNumber((prev) => {
+      const newPage = Math.max(prev - 1, 1);
+      onPageChange(newPage);
+      return newPage;
+    });
+  }, [onPageChange]);
 
   const goToNextPage = useCallback(() => {
     if (!numPages) return;
-    setPageNumber((prev) => Math.min(prev + 1, numPages));
-  }, [numPages]);
+    setPageNumber((prev) => {
+      const newPage = Math.min(prev + 1, numPages);
+      onPageChange(newPage);
+      return newPage;
+    });
+  }, [numPages, onPageChange]);
 
   // Keyboard navigation
   useEffect(() => {
@@ -99,6 +129,20 @@ export function PdfViewer({ file }: PdfViewerProps) {
     };
   }, []);
 
+  const textRenderer = useCallback((textItem: any) => {
+      if (!currentHighlight) return textItem.str;
+      
+      const parts = textItem.str.split(new RegExp(`(${currentHighlight.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')})`, 'gi'));
+      
+      return parts.map((part: string, index: number) => 
+        part.toLowerCase() === currentHighlight.toLowerCase() ? (
+          <mark key={index} className="bg-yellow-300 dark:bg-yellow-500">{part}</mark>
+        ) : (
+          part
+        )
+      );
+  }, [currentHighlight]);
+
 
   return (
     <Card className="h-full w-full flex flex-col shadow-lg">
@@ -150,6 +194,7 @@ export function PdfViewer({ file }: PdfViewerProps) {
                 renderAnnotationLayer={true}
                 renderTextLayer={true}
                 className="shadow-lg"
+                customTextRenderer={textRenderer}
               />
             </Document>
           </div>

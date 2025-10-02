@@ -1,8 +1,7 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { AudioPlayer } from './audio-player';
-import { extractTextFromPdf } from '@/ai/flows/extract-text-from-pdf';
 import { useToast } from '@/hooks/use-toast';
 import { Card, CardContent } from './ui/card';
 import { Volume2, AlertCircle } from 'lucide-react';
@@ -14,6 +13,7 @@ import {
   AccordionItem,
   AccordionTrigger,
 } from '@/components/ui/accordion';
+import type { PlaylistItem } from '@/hooks/use-audio-player';
 
 const PdfViewer = dynamic(() => import('./pdf-viewer').then(mod => mod.PdfViewer), {
   ssr: false,
@@ -25,43 +25,45 @@ type VocalizerInterfaceProps = {
   pdfFile: File;
 };
 
-const fileToDataUri = (file: File): Promise<string> => {
-    return new Promise((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onload = () => {
-        if (typeof reader.result === 'string') {
-          resolve(reader.result);
-        } else {
-          reject(new Error('Failed to read file as data URI.'));
-        }
-      };
-      reader.onerror = (error) => reject(error);
-      reader.readAsDataURL(file);
-    });
-};
-
 export function VocalizerInterface({ pdfFile }: VocalizerInterfaceProps) {
-  const [extractedText, setExtractedText] = useState<string | null>(null);
+  const [playlist, setPlaylist] = useState<PlaylistItem[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [currentPage, setCurrentPage] = useState(1);
   const { toast } = useToast();
 
   const handleReadAloud = async () => {
     setIsLoading(true);
     setError(null);
+    setPlaylist([]);
+
+    const formData = new FormData();
+    formData.append('pdf', pdfFile);
+    formData.append('page_number', String(currentPage - 1)); // 0-indexed page number
 
     try {
-        const pdfDataUri = await fileToDataUri(pdfFile);
-        const result = await extractTextFromPdf({ pdfDataUri });
-        if (result && result.extractedText) {
-            setExtractedText(result.extractedText);
-            toast({
-                title: 'Success!',
-                description: 'PDF processed. Your audio is ready.',
-            });
-        } else {
-            throw new Error('Text extraction returned no content.');
-        }
+      // Assuming the python backend is running on port 8000
+      const response = await fetch('http://localhost:8000/pdf-to-audio/', {
+        method: 'POST',
+        body: formData,
+      });
+
+      if (!response.ok) {
+        const errorData = await response.json();
+        throw new Error(errorData.detail || 'Failed to process PDF.');
+      }
+
+      const data: PlaylistItem[] = await response.json();
+
+      if (data && data.length > 0) {
+        setPlaylist(data);
+        toast({
+          title: 'Success!',
+          description: 'PDF processed. Your audio is ready.',
+        });
+      } else {
+        throw new Error('Processing returned no content.');
+      }
     } catch (e: any) {
       console.error(e);
       const errorMessage = e.message || 'An unknown error occurred during processing.';
@@ -76,10 +78,16 @@ export function VocalizerInterface({ pdfFile }: VocalizerInterfaceProps) {
     }
   };
 
+  useEffect(() => {
+    // When the page changes, clear the old playlist
+    setPlaylist([]);
+    setError(null);
+  }, [currentPage]);
+
   return (
     <div className="flex flex-col w-full h-full max-h-[calc(100vh-10rem)]">
       <div className="flex-grow min-h-0 overflow-y-auto">
-        <PdfViewer file={pdfFile} />
+        <PdfViewer file={pdfFile} onPageChange={setCurrentPage} />
       </div>
       <div className="flex-shrink-0">
          <Accordion type="single" collapsible defaultValue="item-1" className="w-full">
@@ -103,7 +111,7 @@ export function VocalizerInterface({ pdfFile }: VocalizerInterfaceProps) {
                             </Alert>
                         )}
                         <AudioPlayer 
-                            text={extractedText} 
+                            playlist={playlist} 
                             isLoading={isLoading} 
                             onVocalize={handleReadAloud}
                         />
