@@ -39,36 +39,7 @@ export function PdfViewer({ file }: PdfViewerProps) {
 
   return (
     <Card className="h-full w-full flex flex-col shadow-lg">
-      <CardContent className="p-2 flex-grow min-h-0">
-        <ScrollArea className="h-full w-full rounded-md">
-          <div className="flex justify-center p-4">
-            <Document
-              file={file}
-              onLoadSuccess={onDocumentLoadSuccess}
-              loading={
-                <div className="flex justify-center items-center h-96">
-                  <Loader2 className="h-8 w-8 animate-spin text-primary" />
-                </div>
-              }
-              error={
-                <div className="flex justify-center items-center h-96 text-destructive">
-                  <p>Failed to load PDF file.</p>
-                </div>
-              }
-              className="flex flex-col items-center gap-4"
-            >
-              <Page
-                pageNumber={pageNumber}
-                scale={zoom}
-                renderAnnotationLayer={true}
-                renderTextLayer={true}
-                className="shadow-md"
-              />
-            </Document>
-          </div>
-        </ScrollArea>
-      </CardContent>
-      <div className="flex justify-center items-center gap-2 p-2 border-t">
+      <div className="flex justify-center items-center gap-2 p-2 border-b">
         <Button onClick={goToPreviousPage} variant="outline" size="icon" aria-label="Previous Page" disabled={pageNumber <= 1}>
           <ChevronLeft className="h-4 w-4" />
         </Button>
@@ -87,6 +58,35 @@ export function PdfViewer({ file }: PdfViewerProps) {
           <ZoomIn className="h-4 w-4" />
         </Button>
       </div>
+      <CardContent className="p-0 flex-grow min-h-0">
+        <ScrollArea className="h-full w-full">
+          <div className="flex justify-center p-4 bg-muted/20">
+            <Document
+              file={file}
+              onLoadSuccess={onDocumentLoadSuccess}
+              loading={
+                <div className="flex justify-center items-center h-96">
+                  <Loader2 className="h-8 w-8 animate-spin text-primary" />
+                </div>
+              }
+              error={
+                <div className="flex justify-center items-center h-96 text-destructive">
+                  <p>Failed to load PDF file.</p>
+                </div>
+              }
+              className="flex flex-col items-center"
+            >
+              <Page
+                pageNumber={pageNumber}
+                scale={zoom}
+                renderAnnotationLayer={true}
+                renderTextLayer={true}
+                className="shadow-lg"
+              />
+            </Document>
+          </div>
+        </ScrollArea>
+      </CardContent>
     </Card>
   );
 }
