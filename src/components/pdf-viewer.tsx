@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useEffect, useRef } from 'react';
 import { Document, Page, pdfjs } from 'react-pdf';
 import 'react-pdf/dist/esm/Page/AnnotationLayer.css';
 import 'react-pdf/dist/esm/Page/TextLayer.css';
@@ -21,10 +21,15 @@ type PdfViewerProps = {
   file: File;
 };
 
+const SWIPE_THRESHOLD = 50; // Minimum pixels for a swipe
+
 export function PdfViewer({ file }: PdfViewerProps) {
   const [numPages, setNumPages] = useState<number | null>(null);
   const [pageNumber, setPageNumber] = useState<number>(1);
   const [zoom, setZoom] = useState(1.0);
+  const touchStartX = useRef<number | null>(null);
+  const viewerRef = useRef<HTMLDivElement>(null);
+
 
   const onDocumentLoadSuccess = useCallback(({ numPages: nextNumPages }: { numPages: number }) => {
     setNumPages(nextNumPages);
@@ -34,8 +39,52 @@ export function PdfViewer({ file }: PdfViewerProps) {
   const handleZoomIn = () => setZoom((prev) => Math.min(prev + 0.2, 3.0));
   const handleZoomOut = () => setZoom((prev) => Math.max(prev - 0.2, 0.5));
 
-  const goToPreviousPage = () => setPageNumber((prev) => Math.max(prev - 1, 1));
-  const goToNextPage = () => setPageNumber((prev) => Math.min(prev + 1, numPages || 1));
+  const goToPreviousPage = useCallback(() => {
+    setPageNumber((prev) => Math.max(prev - 1, 1));
+  }, []);
+
+  const goToNextPage = useCallback(() => {
+    if (!numPages) return;
+    setPageNumber((prev) => Math.min(prev + 1, numPages));
+  }, [numPages]);
+
+  // Keyboard navigation
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'ArrowLeft') {
+        goToPreviousPage();
+      } else if (e.key === 'ArrowRight') {
+        goToNextPage();
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [goToPreviousPage, goToNextPage]);
+
+  // Touch navigation
+  const handleTouchStart = (e: React.TouchEvent) => {
+    touchStartX.current = e.touches[0].clientX;
+  };
+
+  const handleTouchEnd = (e: React.TouchEvent) => {
+    if (touchStartX.current === null) {
+      return;
+    }
+    const touchEndX = e.changedTouches[0].clientX;
+    const deltaX = touchEndX - touchStartX.current;
+
+    if (Math.abs(deltaX) > SWIPE_THRESHOLD) {
+      if (deltaX > 0) {
+        goToPreviousPage();
+      } else {
+        goToNextPage();
+      }
+    }
+    touchStartX.current = null;
+  };
 
   return (
     <Card className="h-full w-full flex flex-col shadow-lg">
@@ -60,7 +109,12 @@ export function PdfViewer({ file }: PdfViewerProps) {
       </div>
       <CardContent className="p-0 flex-grow min-h-0">
         <ScrollArea className="h-full w-full">
-          <div className="flex justify-center p-4 bg-muted/20">
+          <div 
+            ref={viewerRef}
+            className="flex justify-center p-4 bg-muted/20"
+            onTouchStart={handleTouchStart}
+            onTouchEnd={handleTouchEnd}
+          >
             <Document
               file={file}
               onLoadSuccess={onDocumentLoadSuccess}
