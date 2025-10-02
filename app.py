@@ -2,6 +2,7 @@ import os
 import shutil
 from fastapi import FastAPI, UploadFile, File, Form
 from fastapi.responses import JSONResponse
+from fastapi.middleware.cors import CORSMiddleware
 import fitz  # PyMuPDF
 import nltk
 from nltk.tokenize import sent_tokenize
@@ -72,6 +73,17 @@ def split_text_into_sentences(text):
 # FastAPI App
 # -------------------------
 app = FastAPI()
+
+# Add CORS middleware
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],  # Allows all origins
+    allow_credentials=True,
+    allow_methods=["*"],  # Allows all methods
+    allow_headers=["*"],  # Allows all headers
+)
+
+
 UPLOAD_DIR = "uploads"
 AUDIO_DIR = "audio_sentences"
 os.makedirs(UPLOAD_DIR, exist_ok=True)
