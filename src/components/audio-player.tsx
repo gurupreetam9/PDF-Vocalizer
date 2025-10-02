@@ -3,7 +3,6 @@
 import { useAudioPlayer, type PlaylistItem } from '@/hooks/use-audio-player';
 import { Button } from '@/components/ui/button';
 import { Play, Pause, RotateCcw, Loader2, Volume2 } from 'lucide-react';
-import { FullAudioDownloader } from './full-audio-downloader';
 import { Progress } from '@/components/ui/progress';
 
 type AudioPlayerProps = {
@@ -66,7 +65,6 @@ export function AudioPlayer({ playlist, isLoading, onVocalize }: AudioPlayerProp
               {!isPlaying && !isPaused && <p className="text-sm text-muted-foreground">Ready</p>}
           </div>
           </div>
-          <FullAudioDownloader playlist={playlist} />
       </div>
        <div className='space-y-2'>
         <Progress value={progress} className="w-full" />
