@@ -5,7 +5,7 @@ import { Document, Page, pdfjs } from 'react-pdf';
 import 'react-pdf/dist/esm/Page/AnnotationLayer.css';
 import 'react-pdf/dist/esm/Page/TextLayer.css';
 import { Button } from './ui/button';
-import { ZoomIn, ZoomOut, Loader2 } from 'lucide-react';
+import { ZoomIn, ZoomOut, Loader2, ChevronLeft, ChevronRight } from 'lucide-react';
 import { Card, CardContent } from './ui/card';
 import { ScrollArea } from './ui/scroll-area';
 
@@ -23,14 +23,19 @@ type PdfViewerProps = {
 
 export function PdfViewer({ file }: PdfViewerProps) {
   const [numPages, setNumPages] = useState<number | null>(null);
+  const [pageNumber, setPageNumber] = useState<number>(1);
   const [zoom, setZoom] = useState(1.0);
 
   const onDocumentLoadSuccess = useCallback(({ numPages: nextNumPages }: { numPages: number }) => {
     setNumPages(nextNumPages);
+    setPageNumber(1);
   }, []);
 
   const handleZoomIn = () => setZoom((prev) => Math.min(prev + 0.2, 3.0));
   const handleZoomOut = () => setZoom((prev) => Math.max(prev - 0.2, 0.5));
+
+  const goToPreviousPage = () => setPageNumber((prev) => Math.max(prev - 1, 1));
+  const goToNextPage = () => setPageNumber((prev) => Math.min(prev + 1, numPages || 1));
 
   return (
     <Card className="h-full w-full flex flex-col shadow-lg">
@@ -52,21 +57,28 @@ export function PdfViewer({ file }: PdfViewerProps) {
               }
               className="flex flex-col items-center gap-4"
             >
-              {Array.from(new Array(numPages), (el, index) => (
-                <Page
-                  key={`page_${index + 1}`}
-                  pageNumber={index + 1}
-                  scale={zoom}
-                  renderAnnotationLayer={true}
-                  renderTextLayer={true}
-                  className="shadow-md"
-                />
-              ))}
+              <Page
+                pageNumber={pageNumber}
+                scale={zoom}
+                renderAnnotationLayer={true}
+                renderTextLayer={true}
+                className="shadow-md"
+              />
             </Document>
           </div>
         </ScrollArea>
       </CardContent>
       <div className="flex justify-center items-center gap-2 p-2 border-t">
+        <Button onClick={goToPreviousPage} variant="outline" size="icon" aria-label="Previous Page" disabled={pageNumber <= 1}>
+          <ChevronLeft className="h-4 w-4" />
+        </Button>
+        <span className="text-sm font-medium w-24 text-center">
+          Page {pageNumber} of {numPages || '--'}
+        </span>
+        <Button onClick={goToNextPage} variant="outline" size="icon" aria-label="Next Page" disabled={!numPages || pageNumber >= numPages}>
+          <ChevronRight className="h-4 w-4" />
+        </Button>
+        <div className="flex-grow"></div>
         <Button onClick={handleZoomOut} variant="outline" size="icon" aria-label="Zoom Out" disabled={zoom <= 0.5}>
           <ZoomOut className="h-4 w-4" />
         </Button>
