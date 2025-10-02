@@ -86,6 +86,20 @@ export function PdfViewer({ file }: PdfViewerProps) {
     touchStartX.current = null;
   };
 
+  // Cleanup worker
+  useEffect(() => {
+    return () => {
+      if (pdfjs.GlobalWorkerOptions.workerSrc) {
+        // @ts-ignore - a bit of a hack to get the worker and terminate it.
+        const worker = pdfjs.GlobalWorkerOptions.workerSrc.worker;
+        if (worker) {
+          worker.terminate();
+        }
+      }
+    };
+  }, []);
+
+
   return (
     <Card className="h-full w-full flex flex-col shadow-lg">
       <div className="flex justify-center items-center gap-2 p-2 border-b">
