@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useCallback, useEffect, useRef } from 'react';
@@ -52,6 +53,7 @@ export function PdfViewer({ file, onPageChange }: PdfViewerProps) {
                 setCurrentHighlight(text);
             } catch (e) {
                 // ignore
+                setCurrentHighlight('');
             }
         } else {
             setCurrentHighlight('');
@@ -118,24 +120,42 @@ export function PdfViewer({ file, onPageChange }: PdfViewerProps) {
         // @ts-ignore - a bit of a hack to get the worker and terminate it.
         const worker = pdfjs.GlobalWorkerOptions.workerSrc.worker;
         if (worker) {
-          worker.terminate();
+          // This can sometimes throw an error if the worker is already terminated.
+          try { worker.terminate(); } catch (e) {}
         }
       }
     };
   }, []);
 
   const textRenderer = useCallback((textItem: any) => {
-      if (!currentHighlight) return textItem.str;
+      if (!currentHighlight || !textItem.str) return textItem.str;
       
-      const parts = textItem.str.split(new RegExp(`(${currentHighlight.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')})`, 'gi'));
-      
-      return parts.map((part: string, index: number) => 
-        part.toLowerCase() === currentHighlight.toLowerCase() ? (
-          <mark key={index} className="bg-yellow-300 dark:bg-yellow-500">{part}</mark>
-        ) : (
-          part
-        )
+      // Normalize both the text from the PDF and the highlight text
+      const cleanPdfText = textItem.str.replace(/\s+/g, ' ').trim();
+      const cleanHighlightText = currentHighlight.replace(/\s+/g, ' ').trim();
+
+      if (!cleanPdfText || !cleanHighlightText) return textItem.str;
+
+      const regex = new RegExp(
+        `(${cleanHighlightText.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')})`,
+        'gi'
       );
+      
+      const parts = cleanPdfText.split(regex);
+      
+      return parts.map((part: string, index: number) => {
+          const originalPartMatch = part.replace(/\s+/g, ' ').trim();
+          const cleanPart = originalPartMatch.toLowerCase();
+
+          if (cleanPart === cleanHighlightText.toLowerCase()) {
+              return (
+                <mark key={index} className="bg-yellow-300 dark:bg-yellow-500 text-black">
+                  {part}
+                </mark>
+              );
+          }
+          return part;
+      });
   }, [currentHighlight]);
 
 
@@ -198,3 +218,5 @@ export function PdfViewer({ file, onPageChange }: PdfViewerProps) {
     </Card>
   );
 }
+
+  
