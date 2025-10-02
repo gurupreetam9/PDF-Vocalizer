@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useEffect, useRef, useCallback } from 'react';
@@ -9,7 +10,7 @@ export type PlaylistItem = {
   duration_ms: number;
 };
 
-const BASE_URL = 'http://localhost:8000/audio-files/';
+const BASE_URL = process.env.NEXT_PUBLIC_PYTHON_BACKEND_URL || 'http://localhost:8000';
 
 export const useAudioPlayer = (playlist: PlaylistItem[]) => {
   const [isPlaying, setIsPlaying] = useState(false);
@@ -64,7 +65,7 @@ export const useAudioPlayer = (playlist: PlaylistItem[]) => {
           const audio = audioRef.current;
           if (!audio) return;
           
-          const src = `${BASE_URL}${playlist[currentIndex].audio_file}`;
+          const src = `${BASE_URL}/audio-files/${playlist[currentIndex].audio_file}`;
           if (audio.src !== src) {
             audio.src = src;
           }

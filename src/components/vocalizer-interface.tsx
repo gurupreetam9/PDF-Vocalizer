@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useEffect } from 'react';
@@ -42,8 +43,12 @@ export function VocalizerInterface({ pdfFile }: VocalizerInterfaceProps) {
     formData.append('page_number', String(currentPage - 1)); // 0-indexed page number
 
     try {
-      // Assuming the python backend is running on port 8000
-      const response = await fetch('http://localhost:8000/pdf-to-audio/', {
+      const backendUrl = process.env.NEXT_PUBLIC_PYTHON_BACKEND_URL;
+      if (!backendUrl) {
+        throw new Error("Backend URL is not configured. Please set NEXT_PUBLIC_PYTHON_BACKEND_URL in your environment.");
+      }
+
+      const response = await fetch(`${backendUrl}/pdf-to-audio/`, {
         method: 'POST',
         body: formData,
       });

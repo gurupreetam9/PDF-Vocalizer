@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState } from 'react';
@@ -10,7 +11,7 @@ type FullAudioDownloaderProps = {
   playlist: PlaylistItem[];
 };
 
-const BASE_URL = 'http://localhost:8000/audio-files/';
+const BASE_URL = (process.env.NEXT_PUBLIC_PYTHON_BACKEND_URL || 'http://localhost:8000') + '/audio-files/';
 
 export function FullAudioDownloader({ playlist }: FullAudioDownloaderProps) {
   const [isDownloading, setIsDownloading] = useState(false);
