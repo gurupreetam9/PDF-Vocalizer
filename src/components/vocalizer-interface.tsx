@@ -1,7 +1,6 @@
 'use client';
 
 import { useState } from 'react';
-import { PdfViewer } from './pdf-viewer';
 import { AudioPlayer } from './audio-player';
 import { Button } from './ui/button';
 import { extractTextFromPdf } from '@/ai/flows/extract-text-from-pdf';
@@ -9,6 +8,13 @@ import { useToast } from '@/hooks/use-toast';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from './ui/card';
 import { Volume2, FileText, AlertCircle } from 'lucide-react';
 import { Alert, AlertDescription, AlertTitle } from './ui/alert';
+import dynamic from 'next/dynamic';
+
+const PdfViewer = dynamic(() => import('./pdf-viewer').then(mod => mod.PdfViewer), {
+  ssr: false,
+  loading: () => <p>Loading PDF Viewer...</p>
+});
+
 
 type VocalizerInterfaceProps = {
   pdfFile: File;
