@@ -15,7 +15,7 @@ const ACCEPTED_FILE_TYPES = ['application/pdf'];
 
 const formSchema = z.object({
   pdf: z
-    .custom<FileList>()
+    .any()
     .refine((files) => files?.length > 0, 'A PDF file is required.')
     .refine((files) => files?.[0]?.size <= MAX_FILE_SIZE, `Max file size is 20MB.`)
     .refine(
@@ -34,9 +34,8 @@ export function PdfUploadForm({ onUpload }: PdfUploadFormProps) {
 
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
+    mode: 'onBlur',
   });
-
-  const fileRef = form.register('pdf');
 
   const onSubmit = (data: z.infer<typeof formSchema>) => {
     onUpload(data.pdf[0]);
@@ -47,7 +46,6 @@ export function PdfUploadForm({ onUpload }: PdfUploadFormProps) {
     if (file) {
       setFileName(file.name);
       setFileSize((file.size / 1024 / 1024).toFixed(2) + ' MB');
-      form.setValue('pdf', event.target.files!, { shouldValidate: true });
     } else {
         setFileName(null);
         setFileSize(null);
@@ -72,7 +70,17 @@ export function PdfUploadForm({ onUpload }: PdfUploadFormProps) {
               render={({ field }) => (
                 <FormItem>
                   <FormControl>
-                    <Input type="file" accept=".pdf" {...fileRef} onChange={handleFileChange} className="p-2 h-auto cursor-pointer file:cursor-pointer file:bg-primary file:text-primary-foreground file:hover:bg-primary/90 file:rounded-md file:border-0 file:px-4 file:py-2 file:mr-4"/>
+                    <Input 
+                      type="file" 
+                      accept=".pdf" 
+                      onBlur={field.onBlur}
+                      name={field.name}
+                      ref={field.ref}
+                      onChange={(e) => {
+                        field.onChange(e.target.files);
+                        handleFileChange(e);
+                      }} 
+                      className="p-2 h-auto cursor-pointer file:cursor-pointer file:bg-primary file:text-primary-foreground file:hover:bg-primary/90 file:rounded-md file:border-0 file:px-4 file:py-2 file:mr-4"/>
                   </FormControl>
                   <FormMessage />
                 </FormItem>
