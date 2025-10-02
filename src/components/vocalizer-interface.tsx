@@ -26,6 +26,12 @@ type VocalizerInterfaceProps = {
   pdfFile: File;
 };
 
+type BackendPlaylistItem = {
+  text: string;
+  audio_blob: string; // hex string
+  duration_ms: number;
+};
+
 export function VocalizerInterface({ pdfFile }: VocalizerInterfaceProps) {
   const [playlist, setPlaylist] = useState<PlaylistItem[]>([]);
   const [isLoading, setIsLoading] = useState(false);
@@ -58,7 +64,7 @@ export function VocalizerInterface({ pdfFile }: VocalizerInterfaceProps) {
         throw new Error(errorData.detail || 'Failed to process PDF.');
       }
 
-      const data: PlaylistItem[] = await response.json();
+      const data: BackendPlaylistItem[] = await response.json();
 
       if (data && data.length > 0) {
         setPlaylist(data);

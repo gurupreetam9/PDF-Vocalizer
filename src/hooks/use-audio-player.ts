@@ -6,11 +6,18 @@ import Cookies from 'js-cookie';
 
 export type PlaylistItem = {
   text: string;
-  audio_file: string;
+  audio_blob: string; // hex string
   duration_ms: number;
 };
 
-const BASE_URL = process.env.NEXT_PUBLIC_PYTHON_BACKEND_URL || 'http://localhost:8000';
+// Helper to convert hex string to Uint8Array
+const hexToBytes = (hex: string) => {
+    const bytes = new Uint8Array(hex.length / 2);
+    for (let i = 0; i < hex.length; i += 2) {
+        bytes[i / 2] = parseInt(hex.substring(i, i + 2), 16);
+    }
+    return bytes;
+};
 
 export const useAudioPlayer = (playlist: PlaylistItem[]) => {
   const [isPlaying, setIsPlaying] = useState(false);
@@ -20,6 +27,7 @@ export const useAudioPlayer = (playlist: PlaylistItem[]) => {
   
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const progressIntervalRef = useRef<NodeJS.Timeout | null>(null);
+  const objectUrlRef = useRef<string | null>(null);
 
   const currentItem = playlist[currentIndex];
 
@@ -35,6 +43,9 @@ export const useAudioPlayer = (playlist: PlaylistItem[]) => {
       }
       if(progressIntervalRef.current) {
         clearInterval(progressIntervalRef.current);
+      }
+      if (objectUrlRef.current) {
+        URL.revokeObjectURL(objectUrlRef.current);
       }
       Cookies.remove('currentlyPlaying');
     };
@@ -61,29 +72,36 @@ export const useAudioPlayer = (playlist: PlaylistItem[]) => {
   }, [currentIndex, playlist.length]);
   
   useEffect(() => {
-      if (isPlaying && !isPaused && currentIndex < playlist.length) {
+      if (isPlaying && !isPaused && currentItem) {
           const audio = audioRef.current;
           if (!audio) return;
           
-          const src = `${BASE_URL}/audio-files/${playlist[currentIndex].audio_file}`;
-          if (audio.src !== src) {
-            audio.src = src;
+          // Revoke the old object URL to avoid memory leaks
+          if (objectUrlRef.current) {
+            URL.revokeObjectURL(objectUrlRef.current);
           }
+
+          // Convert hex blob to an audio Blob and create an object URL
+          const audioBytes = hexToBytes(currentItem.audio_blob);
+          const audioBlob = new Blob([audioBytes], { type: 'audio/wav' });
+          const newObjectUrl = URL.createObjectURL(audioBlob);
+          objectUrlRef.current = newObjectUrl;
+          
+          audio.src = newObjectUrl;
           audio.play().catch(e => console.error("Audio play failed", e));
-          setIsPlaying(true);
-          setIsPaused(false);
-          Cookies.set('currentlyPlaying', JSON.stringify(playlist[currentIndex]));
+          
+          Cookies.set('currentlyPlaying', JSON.stringify(currentItem));
 
           if(progressIntervalRef.current) clearInterval(progressIntervalRef.current);
           progressIntervalRef.current = setInterval(() => {
-              const percentage = (audio.currentTime * 1000 / playlist[currentIndex].duration_ms) * 100;
+              const percentage = (audio.currentTime * 1000 / currentItem.duration_ms) * 100;
               setProgress(percentage);
           }, 100);
 
       } else if (progressIntervalRef.current) {
           clearInterval(progressIntervalRef.current);
       }
-  }, [currentIndex, isPlaying, isPaused, playlist]);
+  }, [currentIndex, isPlaying, isPaused, playlist, currentItem]);
 
 
   const play = useCallback(() => {
@@ -93,8 +111,8 @@ export const useAudioPlayer = (playlist: PlaylistItem[]) => {
 
     if (isPaused) {
       audio.play().catch(e => console.error("Audio play failed", e));
-      setIsPaused(false);
     }
+    setIsPaused(false);
     setIsPlaying(true);
   }, [playlist, isPaused]);
 
@@ -121,6 +139,7 @@ export const useAudioPlayer = (playlist: PlaylistItem[]) => {
     setIsPaused(false);
     setProgress(0);
     if(progressIntervalRef.current) clearInterval(progressIntervalRef.current);
+    if(objectUrlRef.current) URL.revokeObjectURL(objectUrlRef.current);
     Cookies.remove('currentlyPlaying');
   }, []);
 
@@ -130,7 +149,7 @@ export const useAudioPlayer = (playlist: PlaylistItem[]) => {
     play,
     pause,
     reset,
-    progress: (currentIndex / playlist.length) * 100,
+    progress: (currentIndex / (playlist.length || 1)) * 100,
     currentSentence: currentItem?.text,
   };
 };

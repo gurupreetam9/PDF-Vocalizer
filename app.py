@@ -1,15 +1,16 @@
 import os
 import shutil
+import io
 from fastapi import FastAPI, UploadFile, File, Form
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, StreamingResponse
 from fastapi.middleware.cors import CORSMiddleware
 import fitz  # PyMuPDF
 import nltk
 from nltk.tokenize import sent_tokenize
 from TTS.api import TTS
-from pydub import AudioSegment
 from pdf2image import convert_from_path
 import pytesseract
+from pydub import AudioSegment
 
 # -------------------------
 # Setup NLTK
@@ -18,6 +19,10 @@ try:
     nltk.data.find("tokenizers/punkt")
 except LookupError:
     nltk.download("punkt")
+try:
+    nltk.data.find("tokenizers/punkt_tab")
+except LookupError:
+    nltk.download("punkt_tab")
 
 # -------------------------
 # Environment Variables
@@ -73,33 +78,31 @@ def split_text_into_sentences(text):
 # FastAPI App
 # -------------------------
 app = FastAPI()
-
-# Add CORS middleware
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],  # Allows all origins
+    allow_origins=["*"],  
     allow_credentials=True,
-    allow_methods=["*"],  # Allows all methods
-    allow_headers=["*"],  # Allows all headers
+    allow_methods=["*"],
+    allow_headers=["*"],
 )
 
-
 UPLOAD_DIR = "uploads"
-AUDIO_DIR = "audio_sentences"
 os.makedirs(UPLOAD_DIR, exist_ok=True)
-os.makedirs(AUDIO_DIR, exist_ok=True)
 
+# -------------------------
+# Endpoint: Get sentences + audio blobs (not saved to disk)
+# -------------------------
 @app.post("/pdf-to-audio/")
 async def pdf_to_audio_endpoint(
     pdf: UploadFile = File(...),
     page_number: int = Form(0)  # 0-indexed
 ):
-    # Save uploaded PDF
+    # Save uploaded PDF temporarily
     pdf_path = os.path.join(UPLOAD_DIR, pdf.filename)
     with open(pdf_path, "wb") as f:
         shutil.copyfileobj(pdf.file, f)
 
-    # Extract text (or OCR)
+    # Extract text (OCR if scanned)
     if is_scanned_pdf(pdf_path, page_number):
         text = ocr_pdf(pdf_path, page_number)
     else:
@@ -109,24 +112,39 @@ async def pdf_to_audio_endpoint(
     response_data = []
 
     for idx, sentence in enumerate(sentences):
-        audio_filename = f"{pdf.filename}_page{page_number}_{idx}.wav"
-        audio_path = os.path.join(AUDIO_DIR, audio_filename)
-        tts.tts_to_file(text=sentence, file_path=audio_path)
-        duration_ms = len(AudioSegment.from_wav(audio_path))
+        temp_wav = f"temp_{idx}.wav"
+        tts.tts_to_file(text=sentence, file_path=temp_wav)
+
+        # Convert to blob
+        with open(temp_wav, "rb") as f:
+            audio_bytes = f.read()
+
+        duration_ms = len(AudioSegment.from_wav(io.BytesIO(audio_bytes)))
 
         response_data.append({
             "text": sentence,
-            "audio_file": audio_filename,  # frontend can fetch from /audio-files/<filename>
+            "audio_blob": audio_bytes.hex(),  # send as hex (frontend can convert back)
             "duration_ms": duration_ms
         })
+
+        os.remove(temp_wav)  # cleanup
 
     return JSONResponse(response_data)
 
 # -------------------------
-# Serve Audio Files
+# Endpoint: Direct stream (single text → audio)
 # -------------------------
-from fastapi.staticfiles import StaticFiles
-app.mount("/audio-files", StaticFiles(directory=AUDIO_DIR), name="audio-files")
+@app.post("/tts-stream/")
+async def tts_stream_endpoint(text: str = Form(...)):
+    temp_wav = "temp_stream.wav"
+    tts.tts_to_file(text=text, file_path=temp_wav)
+
+    def iterfile():
+        with open(temp_wav, "rb") as f:
+            yield from f
+        os.remove(temp_wav)
+
+    return StreamingResponse(iterfile(), media_type="audio/wav")
 
 # -------------------------
 # Run Server
