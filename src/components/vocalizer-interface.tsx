@@ -78,7 +78,7 @@ export function VocalizerInterface({ pdfFile }: VocalizerInterfaceProps) {
 
   return (
     <div className="flex flex-col w-full h-full max-h-[calc(100vh-10rem)]">
-      <div className="flex-grow min-h-0">
+      <div className="flex-grow min-h-0 overflow-y-auto">
         <PdfViewer file={pdfFile} />
       </div>
       <div className="flex-shrink-0">
