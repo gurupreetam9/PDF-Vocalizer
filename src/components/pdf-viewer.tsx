@@ -37,9 +37,12 @@ export function PdfViewer({ file, onPageChange }: PdfViewerProps) {
   const onDocumentLoadSuccess = useCallback(({ numPages: nextNumPages }: { numPages: number }) => {
     setNumPages(nextNumPages);
     setPageNumber(1);
-    onPageChange(1);
-  }, [onPageChange]);
+  }, []);
   
+  useEffect(() => {
+    onPageChange(pageNumber);
+  }, [pageNumber, onPageChange]);
+
   useEffect(() => {
     const interval = setInterval(() => {
         const currentlyPlaying = Cookies.get('currentlyPlaying');
@@ -62,21 +65,13 @@ export function PdfViewer({ file, onPageChange }: PdfViewerProps) {
   const handleZoomOut = () => setZoom((prev) => Math.max(prev - 0.2, 0.5));
 
   const goToPreviousPage = useCallback(() => {
-    setPageNumber((prev) => {
-      const newPage = Math.max(prev - 1, 1);
-      onPageChange(newPage);
-      return newPage;
-    });
-  }, [onPageChange]);
+    setPageNumber((prev) => Math.max(prev - 1, 1));
+  }, []);
 
   const goToNextPage = useCallback(() => {
     if (!numPages) return;
-    setPageNumber((prev) => {
-      const newPage = Math.min(prev + 1, numPages);
-      onPageChange(newPage);
-      return newPage;
-    });
-  }, [numPages, onPageChange]);
+    setPageNumber((prev) => Math.min(prev + 1, numPages));
+  }, [numPages]);
 
   // Keyboard navigation
   useEffect(() => {
